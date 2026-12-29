@@ -31,7 +31,7 @@ import openpyxl
 APP_NAME = 'Luna 预翻译工具'
 APP_VERSION = '1.1'
 IDEOSPACE = '\u3000'
-EMPTY_MT = '{"rengong": ""}'
+EMPTY_MT = '{"Flamecho": ""}'
 
 # 命令行 --selftest 的模式（xlsx / txt / both）-> 实际导出的扩展名集合
 FMT_MAP = (('xlsx',), ('txt',), ('xlsx', 'txt'))
@@ -110,7 +110,7 @@ DEFAULT_RULES = [
     {'on': True, 'find': '。」', 'repl': '」', 're': False},
     {'on': True, 'find': '。)', 'repl': '）', 're': False},
     {'on': True, 'find': '。）', 'repl': '）', 're': False},
-    {'on': True, 'find': '^', 'repl': '{"rengong": "', 're': True},
+    {'on': True, 'find': '^', 'repl': '{"Flamecho": "', 're': True},
     {'on': True, 'find': '$', 'repl': '"}', 're': True},
 ]
 
@@ -441,7 +441,7 @@ def apply_rules(text, rules):
 def is_empty_mt(mt):
     if mt == EMPTY_MT:
         return True
-    m = re.fullmatch(r'\{"rengong":\s*"(.*)"\}', mt or '', re.S)
+    m = re.fullmatch(r'\{"Flamecho":\s*"(.*)"\}', mt or '', re.S)
     return bool(m) and m.group(1).strip() == ''
 
 
@@ -493,7 +493,7 @@ def write_sqlite(colA, colB, stem, rel, cfg, log):
         for i in range(n):
             mt = entries[i]
             if is_empty_mt(mt):
-                mt = '{"rengong": "' + (rows[i][1] or '') + '"}'
+                mt = '{"Flamecho": "' + (rows[i][1] or '') + '"}'
                 filled += 1
             upd.append((mt, rows[i][0]))
         cur.executemany('UPDATE artificialtrans SET machineTrans = ? WHERE id = ?', upd)
@@ -510,7 +510,14 @@ def write_sqlite(colA, colB, stem, rel, cfg, log):
 # ============================ 命令行自检 ============================
 def load_rules_file(path):
     if path and os.path.isfile(path):
-        return json.load(open(path, encoding='utf-8'))
+        with open(path, encoding='utf-8-sig') as f:
+            rules = json.load(f)
+        # 只升级旧版的行首包装规则，保留其他自定义规则和译文。
+        for rule in rules:
+            if (rule.get('re') and rule.get('find') == '^'
+                    and rule.get('repl') == '{"rengong": "'):
+                rule['repl'] = '{"Flamecho": "'
+        return rules
     return [dict(r) for r in DEFAULT_RULES]
 
 
@@ -690,7 +697,7 @@ class App:
     def load_rules(self):
         try:
             if os.path.isfile(RULES_FILE):
-                d = json.load(open(RULES_FILE, encoding='utf-8'))
+                d = load_rules_file(RULES_FILE)
                 if isinstance(d, list) and d:
                     return d
         except Exception:
@@ -1279,7 +1286,7 @@ class App:
     def import_rules(self):
         f = filedialog.askopenfilename(filetypes=[('JSON', '*.json')])
         if f:
-            self.rules = json.load(open(f, encoding='utf-8'))
+            self.rules = load_rules_file(f)
             self.refresh_rules()
 
     # ---------- 路径 ----------
