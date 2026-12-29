@@ -1,6 +1,6 @@
 # -*- coding: utf-8 -*-
 """
-Luna 预翻译工具 v1.1
+Luna 预翻译工具 v1.1.1
 ---------------------
 ① 译前处理：原文本 txt -> 清洗 -> xlsx（原文 A 列）/ txt（一行一条）
 ② 译后处理（xlsx）：译文 xlsx（A 原文 / B 译文）-> 替换规则 -> sqlite（machineTrans）
@@ -29,7 +29,7 @@ from tkinter import filedialog, messagebox, scrolledtext, ttk
 import openpyxl
 
 APP_NAME = 'Luna 预翻译工具'
-APP_VERSION = '1.1'
+APP_VERSION = '1.1.1'
 IDEOSPACE = '\u3000'
 EMPTY_MT = '{"Flamecho": ""}'
 
