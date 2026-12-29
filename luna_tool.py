@@ -450,8 +450,11 @@ def process_translation(xlsx_path, rel, cfg, log):
     ws = wb.active
     if ws.max_column < 2:
         raise RuntimeError(f'{rel}: 只有 {ws.max_column} 列，需要 A=原文 B=译文')
-    colA = [ws.cell(r, 1).value or '' for r in range(1, ws.max_row + 1)]
-    colB = [ws.cell(r, 2).value or '' for r in range(1, ws.max_row + 1)]
+    # 表格中的数字 0 也是有效文本，只有空单元格才补空串。
+    colA, colB = [], []
+    for a, b in ws.iter_rows(min_col=1, max_col=2, values_only=True):
+        colA.append('' if a is None else str(a))
+        colB.append('' if b is None else str(b))
     wb.close()
     return write_sqlite(colA, colB, os.path.splitext(rel)[0], rel, cfg, log)
 
@@ -480,20 +483,22 @@ def write_sqlite(colA, colB, stem, rel, cfg, log):
 
     if len(colA) != len(colB):
         log(f'  ⚠ {rel}: 原文 {len(colA)} 行 / 译文 {len(colB)} 行，'
-            f'按 {min(len(colA), len(colB))} 对齐')
+            + (f'末尾 {len(colA) - len(colB)} 行回填原文' if len(colA) > len(colB)
+               else f'忽略多出的 {len(colB) - len(colA)} 行译文'))
 
     con = sqlite3.connect(out_sqlite)
     try:
         cur = con.cursor()
         rows = cur.execute('SELECT id, origin FROM artificialtrans ORDER BY id').fetchall()
-        n = min(len(rows), len(entries))
+        n = len(rows)
         diff_a = sum(1 for i in range(min(n, len(colA))) if colA[i] != rows[i][1])
         filled = 0
         upd = []
         for i in range(n):
-            mt = entries[i]
+            # 译文 txt 的末尾空行会被去掉，缺少的行和中间的空译文一样回填。
+            mt = entries[i] if i < len(entries) else EMPTY_MT
             if is_empty_mt(mt):
-                mt = '{"Flamecho": "' + (rows[i][1] or '') + '"}'
+                mt = json.dumps({'Flamecho': rows[i][1] or ''}, ensure_ascii=False)
                 filled += 1
             upd.append((mt, rows[i][0]))
         cur.executemany('UPDATE artificialtrans SET machineTrans = ? WHERE id = ?', upd)
